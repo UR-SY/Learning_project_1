@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  role          Role     @default(STUDENT)
+  enrollments   Enrollment[]
+  submissions   ProjectSubmission[]
+  certificates  Certificate[]
+  createdAt     DateTime @default(now())
+}
+
+enum Role {
+  STUDENT
+  REVIEWER
+  ADMIN
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  level       Level
+  modules     Module[]
+  enrollments Enrollment[]
+}
+
+enum Level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id])
+  order       Int
+  title       String
+  contentMdx  String   // ringkasan dari jurnal
+  sources     Source[]
+  videos      VideoResource[]
+  quiz        Quiz?
+}
+
+model Source {
+  id        String  @id @default(cuid())
+  moduleId  String
+  module    Module  @relation(fields: [moduleId], references: [id])
+  title     String
+  authors   String
+  year      Int
+  url       String  // link arXiv/DOI
+  type      SourceType
+}
+
+enum SourceType {
+  JOURNAL
+  ARTICLE
+  BOOK
+}
+
+model VideoResource {
+  id        String  @id @default(cuid())
+  moduleId  String
+  module    Module  @relation(fields: [moduleId], references: [id])
+  youtubeId String
+  title     String
+  notes     String? // timestamp penting
+}
+
+model Quiz {
+  id        String  @id @default(cuid())
+  moduleId  String  @unique
+  module    Module  @relation(fields: [moduleId], references: [id])
+  passingScore Int  @default(70)
+  questions Question[]
+}
+
+model Question {
+  id       String @id @default(cuid())
+  quizId   String
+  quiz     Quiz   @relation(fields: [quizId], references: [id])
+  type     QuestionType
+  text     String
+  options  String?  // Prisma doesn't natively support JSON arrays in sqlite, but we are using postgresql so we can use Json
+  answer   String     
+  explanation String?
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  MULTIPLE_ANSWER
+  SHORT_ANSWER
+  ESSAY
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id])
+  progress  Float    @default(0)
+  status    EnrollStatus @default(IN_PROGRESS)
+}
+
+enum EnrollStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model ProjectSubmission {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  courseId    String
+  repoUrl     String?
+  fileUrl     String?
+  aiFeedback  String?
+  manualScore Int?
+  manualNotes String?
+  status      SubmissionStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+}
+
+enum SubmissionStatus {
+  PENDING
+  IN_REVIEW
+  NEEDS_REVISION
+  PASSED
+}
+
+model Certificate {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  courseId  String
+  issuedAt  DateTime @default(now())
+  verifyCode String  @unique
+}
